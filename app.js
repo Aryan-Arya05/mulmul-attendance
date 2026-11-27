@@ -438,7 +438,10 @@ function openEdit(id) {
         else if (type === 'latlng') {
           const t = el.value.trim();
           if (!t) { rec.lat = null; rec.lng = null; }
-          else { const mm = t.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/); if (!mm || Math.abs(+mm[1]) > 90 || Math.abs(+mm[2]) > 180) throw new Error('Location should look like 28.5494, 77.2501'); rec.lat = +mm[1]; rec.lng = +mm[2]; }
+          else { const mm = t.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/); if (!mm || Math.abs(+mm[1]) > 90 || Math.abs(+mm[2]) > 180) throw new Error('Location should look like 28.5494, 77.2501');
+            // Indian stores: latitude is the smaller number (8 to 37), longitude the bigger (68 to 97). Catch the two typed the wrong way round.
+            if (+mm[1] > 60 && +mm[2] < 40) throw new Error(`These look reversed. Latitude comes first: ${mm[2]}, ${mm[1]}`);
+            rec.lat = +mm[1]; rec.lng = +mm[2]; }
         }
         else if (type === 'hours') rec[f] = Math.round(+el.value * 60);
         else if (type === 'number') rec[f] = el.value === '' ? null : +el.value;
