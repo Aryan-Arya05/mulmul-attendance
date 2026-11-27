@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://zcnthnhdwdtxalijrcik.supabase.co; media-src 'self' blob: mediastream:; connect-src 'self' https://zcnthnhdwdtxalijrcik.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mulmul Attendance</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#282828">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Attendance">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="boot.js?v=1"></script>
+<script src="vendor/supabase.js?v=2.119.0"></script>
+<style>
+:root{--bg:#f5f5f5;--panel:#fff;--field:#fff;--ink:#282828;--mut:#6b6b6b;--line:#dfdfdf;--acc:#282828;--acc2:#000;--acc-ink:#fff;--soft:#f5f1ec;--soft2:#efefef;--hover:#f7f7f7;--ok:#22795e;--ok-bg:#d5ece5;--warn:#8a560c;--warn-bg:#f8ecd4;--bad:#c62222;--bad-bg:#fdecec;--info:#2c5d8f;--info-bg:#e1ecf7;--r:10px;color-scheme:light}
+[data-theme=dark]{--bg:#121212;--panel:#1c1c1c;--field:#242424;--ink:#f2f2f2;--mut:#a3a3a3;--line:#333;--acc:#f2f2f2;--acc2:#fff;--acc-ink:#161616;--soft:#2a2a2a;--soft2:#262626;--hover:#252525;--ok:#5cc9a4;--ok-bg:#16332a;--warn:#e0b060;--warn-bg:#3a2d14;--bad:#ff7a7a;--bad-bg:#3d1c1c;--info:#8dbbe8;--info-bg:#1b2c3d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:'Poppins',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-weight:600;margin:0;letter-spacing:-.01em}
+h1{font-size:22px}h2{font-size:17px}h3{font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.btn{border:1px solid var(--line);background:var(--panel);padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--acc2)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{color:var(--bad)}
+.btn.big{width:100%;padding:16px;font-size:17px;font-weight:600;border-radius:12px}
+input,select,textarea{border:1px solid var(--line);background:var(--field);border-radius:8px;padding:9px 11px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--soft);border-color:var(--acc2)}
+input[type=checkbox]{width:auto}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 4px}
+label.chk{display:flex;gap:8px;align-items:center;font-weight:500;color:var(--ink);font-size:14px}
+.row{display:flex;gap:10px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.row.top{align-items:flex-start}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut)}.sm{font-size:13px}.r{text-align:right}.c{text-align:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--soft2);color:var(--mut);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.info{background:var(--info-bg);color:var(--info)}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+.note{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:13px}
+.note.bad{background:var(--bad-bg);color:var(--bad)}
+.empty{padding:26px 10px;text-align:center;color:var(--mut)}
+
+/* sign-in */
+#gate{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+#gate .card{width:100%;max-width:380px;padding:26px;margin:0}
+.or{text-align:center;color:var(--mut);font-size:13px;margin:12px 0}
+
+/* shell */
+#app{min-height:100%;display:flex;flex-direction:column}
+header{background:#282828;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header .t{font-weight:600;font-size:16px}
+header .who{font-size:12px;color:#c9c9c9;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .btn{background:transparent;color:#fff;border-color:#555}
+nav{display:flex;gap:4px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
+nav button{border:0;background:none;padding:12px 12px;cursor:pointer;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
+nav .badge{background:var(--bad);color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:1px 6px;margin-left:4px}
+main{flex:1;width:100%;max-width:1080px;margin:0 auto;padding:16px}
+@media (max-width:700px){
+  nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--line);border-bottom:0;z-index:6;padding:0 2px env(safe-area-inset-bottom);justify-content:space-around}
+  nav button{flex:1;padding:11px 4px;font-size:12px;border-bottom:0;border-top:2px solid transparent}
+  nav button.on{border-top-color:var(--acc)}
+  main{padding:12px 12px 84px}
+  .grid3{grid-template-columns:1fr 1fr}
+}
+
+/* today */
+.clock{font-size:40px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.stat{background:var(--soft);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:18px;font-weight:600}
+.stat span{font-size:12px;color:var(--mut)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.tl li:first-child{border-top:0}
+
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:600;background:var(--soft2);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--hover)}
+td.r,th.r{text-align:right}
+.num{font-variant-numeric:tabular-nums}
+
+/* month calendar */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal .dow{font-size:11px;color:var(--mut);text-align:center;font-weight:600;padding:2px 0}
+.cal .d{border:1px solid var(--line);border-radius:8px;padding:6px 4px;min-height:56px;text-align:center;background:var(--panel);cursor:pointer}
+.cal .d.off{visibility:hidden}
+.cal .d .n{font-size:12px;color:var(--mut)}
+.cal .d .s{font-size:12px;font-weight:700;margin-top:3px}
+.cal .d.ok{background:var(--ok-bg)}.cal .d.ok .s{color:var(--ok)}
+.cal .d.warn{background:var(--warn-bg)}.cal .d.warn .s{color:var(--warn)}
+.cal .d.bad{background:var(--bad-bg)}.cal .d.bad .s{color:var(--bad)}
+.cal .d.info{background:var(--info-bg)}.cal .d.info .s{color:var(--info)}
+.cal .d.gray{background:var(--soft2)}
+.cal .d.today{outline:2px solid var(--acc)}
+
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#modal .box{background:var(--panel);width:100%;max-width:520px;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+@media (min-width:701px){#modal{align-items:center}#modal .box{border-radius:16px}}
+.cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:52vh;margin:0 auto}
+.cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.selfie{width:84px;height:112px;object-fit:cover;border-radius:8px;background:var(--soft2);flex:none}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#282828;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:30;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <div class="card">
+    <h1>Mulmul Attendance</h1>
+    <p class="mut" id="gateLead">Sign in with your Mulmul Threads account.</p>
+    <form id="gateForm" autocomplete="on">
+      <label for="gateEmail">Email</label><input id="gateEmail" type="email" name="email" autocomplete="username" required>
+      <label for="gatePass">Password</label><input id="gatePass" type="password" name="password" autocomplete="current-password" required>
+      <button type="submit" class="btn pri big" id="gateGo" style="margin-top:16px">Sign in</button>
+    </form>
+    <div class="or" id="gateOr">or</div>
+    <button type="button" class="btn big" id="gateGoogle">Continue with Google</button>
+    <button type="button" class="btn big" id="gateOut" hidden>Sign out</button>
+    <div class="err" id="gateMsg" role="alert"></div>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="grow"><div class="t">Mulmul Attendance</div><div class="who" id="who"></div></div>
+    <button class="btn sm" id="refresh" type="button">Refresh</button>
+    <button class="btn sm" id="signOut" type="button">Sign out</button>
+  </header>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div id="modal" hidden><div class="box" id="modalBox"></div></div>
+<div id="toast" hidden role="status"></div>
+<script src="vendor/xlsx.mini.min.js?v=0.18.5"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>
