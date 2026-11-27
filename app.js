@@ -394,19 +394,35 @@ const FORMS = {
 };
 async function viewSetup(m) {
   const k = S.setup, F = FORMS[k];
-  const subs = [['people', 'People'], ['stores', 'Stores'], ['shifts', 'Shifts'], ['holidays', 'Holidays'], ['types', 'Leave types']];
+  const subs = [['people', 'Roster'], ['stores', 'Stores'], ['shifts', 'Shifts'], ['holidays', 'Holidays'], ['types', 'Leave types']];
   let body;
   if (k === 'people') {
     const [emps, profs] = await Promise.all([rows(sb.from('att_employees').select('*')), rpc('att_directory')]);
     const em = Object.fromEntries(emps.map(e => [e.user_id, e]));
     S.setupRows = em; S.people = Object.fromEntries(profs.map(p => [p.id, p]));
-    const list = profs.filter(p => p.active || em[p.id]);
-    const sname = id => (S.stores.find(s => s.id === id) || {}).name;
-    body = `<div class="row wrap" style="margin-bottom:12px"><div class="note grow">Add store staff here: they get an email to set a password and can use Attendance only. People who already use Mulmul Threads are listed below; tap Add to put them on the roster.</div><button class="btn pri" type="button" data-act="invite">Add person</button></div>
-    <div class="tw"><table><thead><tr><th>Name</th><th>Store</th><th>Role</th><th>Weekly off</th><th></th></tr></thead><tbody>${list.map(p => { const e = em[p.id]; return `<tr>
-      <td><b>${esc(p.full_name || p.email)}</b> ${p.att_only ? '<span class="pill info">Attendance only</span>' : ''} ${p.att_only && !p.joined_at ? `<span class="pill warn">Invite sent, not joined</span> <button class="btn sm" type="button" data-act="resend" data-id="${p.id}">Resend</button>` : ''}<div class="mut sm">${esc(p.email || '')}${e && e.emp_code ? ' · ' + esc(e.emp_code) : ''}</div></td>
-      <td>${e ? esc(sname(e.store_id) || 'Not set') : '<span class="mut">Not on roster</span>'}</td><td>${e ? esc({ staff: 'Staff', manager: 'Store manager', hr: 'HR' }[e.role]) + (e.active ? '' : ' <span class="pill">Off</span>') : ''}</td>
-      <td>${e && e.weekly_off != null ? DOW[e.weekly_off] : ''}</td><td class="r"><button class="btn sm ${e ? '' : 'pri'}" type="button" data-act="edit" data-id="${p.id}">${e ? 'Edit' : 'Add'}</button></td></tr>`; }).join('')}</tbody></table></div>`;
+    const shname = id => (S.shifts.find(s => s.id === id) || {}).name || '';
+    const roleName = { staff: 'Staff', manager: 'Store manager', hr: 'HR' };
+    const onRoster = profs.filter(p => em[p.id]), notOn = profs.filter(p => p.active && !em[p.id]);
+    const personRow = p => { const e = em[p.id]; return `<tr>
+      <td><b>${esc(p.full_name || p.email)}</b> ${e.role !== 'staff' ? `<span class="pill ok">${roleName[e.role]}</span>` : ''} ${p.att_only ? '<span class="pill info">Attendance only</span>' : ''} ${e.active ? '' : '<span class="pill">Off</span>'} ${p.att_only && !p.joined_at ? `<span class="pill warn">Invite sent, not joined</span> <button class="btn sm" type="button" data-act="resend" data-id="${p.id}">Resend</button>` : ''}<div class="mut sm">${esc(p.email || '')}${e.emp_code ? ' · ' + esc(e.emp_code) : ''}</div></td>
+      <td>${esc(shname(e.shift_id) || 'No shift')}</td><td>${e.weekly_off != null ? DOW[e.weekly_off] : '<span class="mut">None</span>'}</td>
+      <td class="r"><button class="btn sm" type="button" data-act="edit" data-id="${p.id}">Edit</button></td></tr>`; };
+    const group = (id, title, people, sub) => `<div class="card" style="padding:0;overflow:hidden">
+      <div class="row wrap" style="padding:12px 14px;background:var(--soft2)"><div class="grow"><h3>${esc(title)}</h3><div class="mut sm">${people.length} ${people.length === 1 ? 'person' : 'people'}${sub ? ' · ' + sub : ''}</div></div>
+        ${id ? `<button class="btn sm pri" type="button" data-act="invite" data-store="${id}">Add person to this store</button>` : ''}</div>
+      ${people.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Shift</th><th>Weekly off</th><th></th></tr></thead><tbody>${people.map(personRow).join('')}</tbody></table></div>` : '<div class="mut sm" style="padding:12px 14px">No one added to this store yet.</div>'}</div>`;
+    const pick = S.rosterStore || '';
+    const stores = S.stores.filter(s => (s.active || onRoster.some(p => em[p.id].store_id === s.id)) && (!pick || pick === s.id));
+    const noStore = onRoster.filter(p => !em[p.id].store_id || !S.stores.some(s => s.id === em[p.id].store_id));
+    body = `<div class="row wrap" style="margin-bottom:12px"><select id="rosterStore" style="width:auto;max-width:100%"><option value="">All stores (${onRoster.length} on roster)</option>${S.stores.filter(s => s.active).map(s => `<option value="${s.id}" ${s.id === pick ? 'selected' : ''}>${esc(s.name)} (${onRoster.filter(p => em[p.id].store_id === s.id).length})</option>`).join('')}</select>
+      <span class="grow"></span><button class="btn pri" type="button" data-act="invite" data-store="${esc(pick)}">Add person</button></div>
+    <div class="note" style="margin-bottom:12px">This is the roster, store by store. Add person sends an email so they can set a password; they can use Attendance only.</div>
+    ${stores.map(s => { const ppl = onRoster.filter(p => em[p.id].store_id === s.id); const mg = ppl.filter(p => em[p.id].role === 'manager').map(p => p.full_name).join(', ');
+      return group(s.id, s.name, ppl, mg ? 'Manager: ' + esc(mg) : (ppl.length ? '<span style="color:var(--warn)">No store manager set</span>' : '')); }).join('')}
+    ${!pick && noStore.length ? group('', 'No store set', noStore, 'HR and head office') : ''}
+    ${notOn.length ? `<details class="card"${onRoster.length ? '' : ' open'}><summary style="cursor:pointer;font-weight:600">Mulmul Threads people not on the roster (${notOn.length})</summary>
+      <div class="mut sm" style="margin:6px 0 10px">These people already have a login. Tap Add to put one on a store's roster.</div>
+      <ul class="tl">${notOn.map(p => `<li><div class="grow"><b>${esc(p.full_name || p.email)}</b><div class="mut sm">${esc(p.email || '')}</div></div><button class="btn sm" type="button" data-act="edit" data-id="${p.id}">Add</button></li>`).join('')}</ul></details>` : ''}`;
   } else {
     const data = await rows(sb.from(F.table).select('*').order(F.order || 'name'));
     S.setupRows = Object.fromEntries(data.map(r => [String(r[F.key]), r]));
@@ -414,7 +430,9 @@ async function viewSetup(m) {
     body = `<div class="row" style="margin-bottom:12px"><span class="grow"></span><button class="btn pri" type="button" data-act="edit" data-id="">Add ${F.title.toLowerCase()}</button></div>
     ${data.length ? `<div class="tw"><table><thead><tr>${F.cols.map(c => `<th>${c[0]}</th>`).join('')}<th></th></tr></thead><tbody>${data.map(r => `<tr>${F.cols.map(c => `<td>${c[1](r)}</td>`).join('')}<td class="r"><button class="btn sm" type="button" data-act="edit" data-id="${esc(r[F.key])}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : `<div class="card empty">Nothing here yet.</div>`}`;
   }
+  S.setupDraw = () => { const el = $('#rosterStore'); if (el) el.onchange = ev => { S.rosterStore = ev.target.value; go('setup'); }; };
   m.innerHTML = `<div class="row wrap" style="margin-bottom:14px">${subs.map(([s, n]) => `<button class="btn sm ${s === k ? 'pri' : ''}" type="button" data-act="sub" data-k="${s}">${n}</button>`).join('')}</div>${body}`;
+  S.setupDraw();
 }
 function openEdit(id) {
   const k = S.setup, F = FORMS[k], row = id ? S.setupRows[id] : null, isNew = !row;
@@ -485,14 +503,14 @@ function inviteResult(out, email) {
     <textarea rows="4" readonly id="invLink">${esc(out.link)}</textarea><button class="btn pri" type="button" data-act="copyLink" style="margin-top:10px">Copy link</button>`);
   else toast(out.existing ? 'Already has an account, added to the roster' : `Invite sent to ${email}`);
 }
-function openInvite() {
+function openInvite(storeId) {
   const opt = (list, sel) => list.map(([a, b]) => `<option value="${esc(a)}" ${a === sel ? 'selected' : ''}>${esc(b)}</option>`).join('');
   openModal(`<div class="row"><h2 class="grow">Add person</h2><button class="btn sm" type="button" data-act="close">Cancel</button></div>
     <form id="invForm">
       <label for="i_name">Full name</label><input id="i_name" required maxlength="120" autocomplete="off">
       <label for="i_email">Email</label><input id="i_email" type="email" required maxlength="200" autocomplete="off">
       <div class="mut sm" style="margin-top:4px">A personal email is fine. They get a link to set their own password.</div>
-      <label for="i_store">Store</label><select id="i_store" required><option value="">Choose a store</option>${opt(S.stores.filter(x => x.active).map(x => [x.id, x.name]))}</select>
+      <label for="i_store">Store</label><select id="i_store" required><option value="">Choose a store</option>${opt(S.stores.filter(x => x.active).map(x => [x.id, x.name]), storeId || '')}</select>
       <div class="grid2"><div><label for="i_role">Role</label><select id="i_role">${opt([['staff', 'Staff'], ['manager', 'Store manager'], ['hr', 'HR']], 'staff')}</select></div>
         <div><label for="i_shift">Shift</label><select id="i_shift">${opt(S.shifts.filter(x => x.active).map(x => [x.id, x.name]), (S.shifts[0] || {}).id)}</select></div></div>
       <div class="grid2"><div><label for="i_wo">Weekly off</label><select id="i_wo">${opt([['', 'None']].concat(DOW.map((d, i) => [String(i), d])), '')}</select></div>
@@ -529,7 +547,7 @@ document.addEventListener('click', async ev => {
     else if (a === 'xlsx') { el.disabled = true; await downloadXlsx(); el.disabled = false; }
     else if (a === 'sub') { S.setup = el.dataset.k; go('setup'); }
     else if (a === 'edit') openEdit(el.dataset.id);
-    else if (a === 'invite') openInvite();
+    else if (a === 'invite') openInvite(el.dataset.store);
     else if (a === 'resend') {
       const p = S.people[el.dataset.id], e = S.setupRows[el.dataset.id] || {};
       el.disabled = true;
