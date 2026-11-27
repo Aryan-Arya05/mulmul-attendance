@@ -126,11 +126,17 @@ td.r,th.r{text-align:right}
 <div id="gate" hidden>
   <div class="card">
     <h1>Mulmul Attendance</h1>
-    <p class="mut" id="gateLead">Sign in with your Mulmul Threads account.</p>
+    <p class="mut" id="gateLead">Sign in with your Mulmul account.</p>
     <form id="gateForm" autocomplete="on">
       <label for="gateEmail">Email</label><input id="gateEmail" type="email" name="email" autocomplete="username" required>
       <label for="gatePass">Password</label><input id="gatePass" type="password" name="password" autocomplete="current-password" required>
       <button type="submit" class="btn pri big" id="gateGo" style="margin-top:16px">Sign in</button>
+    </form>
+    <button type="button" class="btn sm" id="gateForgot" style="margin-top:10px;border-color:transparent;padding-left:0">Forgot password?</button>
+    <form id="pwForm" hidden autocomplete="on">
+      <label for="pw1">New password</label><input id="pw1" type="password" autocomplete="new-password" required minlength="8">
+      <label for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password" required minlength="8">
+      <button type="submit" class="btn pri big" id="pwGo" style="margin-top:16px">Save password</button>
     </form>
     <div class="or" id="gateOr">or</div>
     <button type="button" class="btn big" id="gateGoogle">Continue with Google</button>
@@ -151,6 +157,6 @@ td.r,th.r{text-align:right}
 <div id="modal" hidden><div class="box" id="modalBox"></div></div>
 <div id="toast" hidden role="status"></div>
 <script src="vendor/xlsx.mini.min.js?v=0.18.5"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

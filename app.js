@@ -2,6 +2,9 @@
 // Mulmul Attendance. Accounts and data live in the Mulmul Threads Supabase project; every rule is enforced in the database.
 const SB_URL = 'https://zcnthnhdwdtxalijrcik.supabase.co';
 const SB_KEY = 'sb_publishable_FWivcWTl1QYFEXl5A6akMA_V2hbQcSD';
+const HASH = new URLSearchParams(location.hash.slice(1));
+let needPassword = ['invite', 'recovery'].includes(HASH.get('type'));
+const linkError = HASH.get('error_description') || HASH.get('error');
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const TZ = 'Asia/Kolkata';
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -68,7 +71,7 @@ async function loadBase() {
     rows(sb.from('att_leave_types').select('*').order('sort'))
   ]);
   if (canTeam()) {
-    const ps = await rows(sb.from('profiles').select('id,full_name,email,active'));
+    const ps = await rpc('att_directory');
     S.people = Object.fromEntries(ps.map(p => [p.id, p]));
     const pend = await rows(sb.from('att_leaves').select('id,user_id').eq('status', 'pending'));
     S.pending = pend.filter(l => isAdmin() || l.user_id !== S.me.uid).length;
@@ -394,14 +397,14 @@ async function viewSetup(m) {
   const subs = [['people', 'People'], ['stores', 'Stores'], ['shifts', 'Shifts'], ['holidays', 'Holidays'], ['types', 'Leave types']];
   let body;
   if (k === 'people') {
-    const [emps, profs] = await Promise.all([rows(sb.from('att_employees').select('*')), rows(sb.from('profiles').select('id,full_name,email,active').order('full_name'))]);
+    const [emps, profs] = await Promise.all([rows(sb.from('att_employees').select('*')), rpc('att_directory')]);
     const em = Object.fromEntries(emps.map(e => [e.user_id, e]));
     S.setupRows = em; S.people = Object.fromEntries(profs.map(p => [p.id, p]));
     const list = profs.filter(p => p.active || em[p.id]);
     const sname = id => (S.stores.find(s => s.id === id) || {}).name;
-    body = `<div class="note" style="margin-bottom:12px">People come from Mulmul Threads. To add someone new, invite them in Threads (Admin, People &amp; access) first, then add them to a store here.</div>
+    body = `<div class="row wrap" style="margin-bottom:12px"><div class="note grow">Add store staff here: they get an email to set a password and can use Attendance only. People who already use Mulmul Threads are listed below; tap Add to put them on the roster.</div><button class="btn pri" type="button" data-act="invite">Add person</button></div>
     <div class="tw"><table><thead><tr><th>Name</th><th>Store</th><th>Role</th><th>Weekly off</th><th></th></tr></thead><tbody>${list.map(p => { const e = em[p.id]; return `<tr>
-      <td><b>${esc(p.full_name || p.email)}</b><div class="mut sm">${esc(p.email || '')}${e && e.emp_code ? ' · ' + esc(e.emp_code) : ''}</div></td>
+      <td><b>${esc(p.full_name || p.email)}</b> ${p.att_only ? '<span class="pill info">Attendance only</span>' : ''} ${p.att_only && !p.joined_at ? `<span class="pill warn">Invite sent, not joined</span> <button class="btn sm" type="button" data-act="resend" data-id="${p.id}">Resend</button>` : ''}<div class="mut sm">${esc(p.email || '')}${e && e.emp_code ? ' · ' + esc(e.emp_code) : ''}</div></td>
       <td>${e ? esc(sname(e.store_id) || 'Not set') : '<span class="mut">Not on roster</span>'}</td><td>${e ? esc({ staff: 'Staff', manager: 'Store manager', hr: 'HR' }[e.role]) + (e.active ? '' : ' <span class="pill">Off</span>') : ''}</td>
       <td>${e && e.weekly_off != null ? DOW[e.weekly_off] : ''}</td><td class="r"><button class="btn sm ${e ? '' : 'pri'}" type="button" data-act="edit" data-id="${p.id}">${e ? 'Edit' : 'Add'}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   } else {
@@ -468,6 +471,45 @@ function openEdit(id) {
   };
 }
 
+async function sendInvite(payload) {
+  const { data } = await sb.auth.getSession();
+  if (!data || !data.session) throw new Error('Sign in again to continue');
+  const r = await fetch(`${SB_URL}/functions/v1/att-invite`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: SB_KEY }, body: JSON.stringify(payload) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || 'Could not add this person. Try again.');
+  return out;
+}
+function inviteResult(out, email) {
+  if (out.link) openModal(`<div class="row"><h2 class="grow">Invite link</h2><button class="btn sm" type="button" data-act="close">Close</button></div>
+    <p class="mut sm">The email could not be sent, so send this one-time link to ${esc(email)} yourself. It lets them set their password.</p>
+    <textarea rows="4" readonly id="invLink">${esc(out.link)}</textarea><button class="btn pri" type="button" data-act="copyLink" style="margin-top:10px">Copy link</button>`);
+  else toast(out.existing ? 'Already has an account, added to the roster' : `Invite sent to ${email}`);
+}
+function openInvite() {
+  const opt = (list, sel) => list.map(([a, b]) => `<option value="${esc(a)}" ${a === sel ? 'selected' : ''}>${esc(b)}</option>`).join('');
+  openModal(`<div class="row"><h2 class="grow">Add person</h2><button class="btn sm" type="button" data-act="close">Cancel</button></div>
+    <form id="invForm">
+      <label for="i_name">Full name</label><input id="i_name" required maxlength="120" autocomplete="off">
+      <label for="i_email">Email</label><input id="i_email" type="email" required maxlength="200" autocomplete="off">
+      <div class="mut sm" style="margin-top:4px">A personal email is fine. They get a link to set their own password.</div>
+      <label for="i_store">Store</label><select id="i_store" required><option value="">Choose a store</option>${opt(S.stores.filter(x => x.active).map(x => [x.id, x.name]))}</select>
+      <div class="grid2"><div><label for="i_role">Role</label><select id="i_role">${opt([['staff', 'Staff'], ['manager', 'Store manager'], ['hr', 'HR']], 'staff')}</select></div>
+        <div><label for="i_shift">Shift</label><select id="i_shift">${opt(S.shifts.filter(x => x.active).map(x => [x.id, x.name]), (S.shifts[0] || {}).id)}</select></div></div>
+      <div class="grid2"><div><label for="i_wo">Weekly off</label><select id="i_wo">${opt([['', 'None']].concat(DOW.map((d, i) => [String(i), d])), '')}</select></div>
+        <div><label for="i_code">Employee code</label><input id="i_code" maxlength="40" autocomplete="off"></div></div>
+      <div class="err" id="invErr" role="alert"></div><button class="btn pri" type="submit" id="invGo">Add and send invite</button>
+    </form>`);
+  $('#invForm').onsubmit = async ev => {
+    ev.preventDefault(); $('#invErr').textContent = ''; $('#invGo').disabled = true;
+    const email = $('#i_email').value.trim();
+    try {
+      const out = await sendInvite({ full_name: $('#i_name').value, email, store_id: $('#i_store').value, shift_id: $('#i_shift').value || null, role: $('#i_role').value,
+        weekly_off: $('#i_wo').value === '' ? null : +$('#i_wo').value, emp_code: $('#i_code').value, joined_on: S.me.today });
+      closeModal(); await go('setup'); inviteResult(out, email);
+    } catch (e) { $('#invErr').textContent = e.message; $('#invGo').disabled = false; }
+  };
+}
+
 const VIEWS = { today: viewToday, mine: viewMine, leave: viewLeave, team: viewTeam, reports: viewReports, setup: viewSetup };
 
 // ---------- clicks ----------
@@ -487,6 +529,14 @@ document.addEventListener('click', async ev => {
     else if (a === 'xlsx') { el.disabled = true; await downloadXlsx(); el.disabled = false; }
     else if (a === 'sub') { S.setup = el.dataset.k; go('setup'); }
     else if (a === 'edit') openEdit(el.dataset.id);
+    else if (a === 'invite') openInvite();
+    else if (a === 'resend') {
+      const p = S.people[el.dataset.id], e = S.setupRows[el.dataset.id] || {};
+      el.disabled = true;
+      const out = await sendInvite({ full_name: p.full_name, email: p.email, store_id: e.store_id, shift_id: e.shift_id, role: e.role, weekly_off: e.weekly_off, emp_code: e.emp_code, joined_on: e.joined_on });
+      inviteResult(out, p.email); el.disabled = false;
+    }
+    else if (a === 'copyLink') { await navigator.clipboard.writeText($('#invLink').value); toast('Link copied'); }
     else if (a === 'here') {
       el.textContent = 'Finding…';
       navigator.geolocation.getCurrentPosition(p => { $('#f_latlng').value = `${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; el.textContent = `Set (accurate to ${Math.round(p.coords.accuracy)} m)`; },
@@ -500,10 +550,17 @@ let started = false;
 function showGate(msg, denied) {
   $('#app').hidden = true; $('#gate').hidden = false;
   $('#gateForm').hidden = !!denied; $('#gateGoogle').hidden = !!denied; $('#gateOr').hidden = !!denied; $('#gateOut').hidden = !denied;
-  $('#gateLead').textContent = denied ? 'You are signed in, but your Mulmul Threads account is not active. Ask an admin.' : 'Sign in with your Mulmul Threads account.';
+  $('#pwForm').hidden = true; $('#gateForgot').hidden = !!denied;
+  $('#gateLead').textContent = denied ? 'You are signed in, but you have not been added to Attendance yet, or your access is switched off. Ask HR.' : 'Sign in with your Mulmul account.';
   $('#gateMsg').textContent = msg || '';
 }
+function showSetPassword() {
+  $('#app').hidden = true; $('#gate').hidden = false;
+  ['#gateForm', '#gateGoogle', '#gateOr', '#gateOut', '#gateForgot'].forEach(q => { $(q).hidden = true; });
+  $('#pwForm').hidden = false; $('#gateLead').textContent = 'Welcome. Choose a password for Mulmul Attendance.'; $('#gateMsg').textContent = '';
+}
 async function enter() {
+  if (needPassword) return showSetPassword();
   if (started) return;
   started = true;
   try { await loadBase(); }
@@ -519,9 +576,30 @@ $('#gateForm').onsubmit = async ev => {
   if (error) $('#gateMsg').textContent = /invalid/i.test(error.message) ? 'Email or password is not right.' : error.message;
 };
 $('#gateGoogle').onclick = async () => { const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); if (error) $('#gateMsg').textContent = error.message; };
+$('#pwForm').onsubmit = async ev => {
+  ev.preventDefault(); $('#gateMsg').textContent = '';
+  const a = $('#pw1').value, b = $('#pw2').value;
+  if (a.length < 8) { $('#gateMsg').textContent = 'Use at least 8 characters.'; return; }
+  if (a !== b) { $('#gateMsg').textContent = 'The two passwords do not match.'; return; }
+  $('#pwGo').disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  $('#pwGo').disabled = false;
+  if (error) { $('#gateMsg').textContent = error.message; return; }
+  await sb.rpc('mark_joined');
+  needPassword = false; history.replaceState(null, '', location.pathname); enter();
+};
+$('#gateForgot').onclick = async () => {
+  const email = $('#gateEmail').value.trim();
+  if (!email) { $('#gateMsg').textContent = 'Type your email above first, then tap Forgot password.'; return; }
+  await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $('#gateMsg').textContent = 'If this email has an account, a link to set a new password is on its way.';
+};
 const signOut = async () => { await sb.auth.signOut(); location.reload(); };
 $('#gateOut').onclick = signOut; $('#signOut').onclick = signOut;
 $('#refresh').onclick = async () => { try { await loadBase(); go(S.tab); toast('Up to date'); } catch (e) { toast(e.message); } };
-sb.auth.onAuthStateChange((evn, session) => { if (session) setTimeout(enter, 0); else if (!started) showGate(); });
-sb.auth.getSession().then(({ data }) => { if (data && data.session) enter(); else showGate(); });
+sb.auth.onAuthStateChange((evn, session) => { if (evn === 'PASSWORD_RECOVERY') needPassword = true; if (session) setTimeout(enter, 0); else if (!started) showGate(); });
+sb.auth.getSession().then(({ data }) => {
+  if (data && data.session) enter();
+  else showGate(linkError ? 'That link has expired or was already used. Ask HR to resend your invite, or use Forgot password.' : '');
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
