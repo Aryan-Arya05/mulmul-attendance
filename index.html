@@ -15,11 +15,11 @@
 <meta name="apple-mobile-web-app-title" content="Attendance">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="boot.js?v=1"></script>
+<script src="boot.js?v=2"></script>
 <script src="vendor/supabase.js?v=2.119.0"></script>
 <style>
-:root{--bg:#f5f5f5;--panel:#fff;--field:#fff;--ink:#282828;--mut:#6b6b6b;--line:#dfdfdf;--acc:#282828;--acc2:#000;--acc-ink:#fff;--soft:#f5f1ec;--soft2:#efefef;--hover:#f7f7f7;--ok:#22795e;--ok-bg:#d5ece5;--warn:#8a560c;--warn-bg:#f8ecd4;--bad:#c62222;--bad-bg:#fdecec;--info:#2c5d8f;--info-bg:#e1ecf7;--r:10px;color-scheme:light}
-[data-theme=dark]{--bg:#121212;--panel:#1c1c1c;--field:#242424;--ink:#f2f2f2;--mut:#a3a3a3;--line:#333;--acc:#f2f2f2;--acc2:#fff;--acc-ink:#161616;--soft:#2a2a2a;--soft2:#262626;--hover:#252525;--ok:#5cc9a4;--ok-bg:#16332a;--warn:#e0b060;--warn-bg:#3a2d14;--bad:#ff7a7a;--bad-bg:#3d1c1c;--info:#8dbbe8;--info-bg:#1b2c3d;color-scheme:dark}
+:root{--bg:#f5f5f5;--panel:#fff;--field:#fff;--ink:#282828;--mut:#6b6b6b;--line:#dfdfdf;--acc:#282828;--acc2:#000;--acc-ink:#fff;--soft:#f5f1ec;--soft2:#efefef;--hover:#f7f7f7;--ok:#12734a;--ok-bg:#dff3e8;--warn:#8a5a00;--warn-bg:#fbefd2;--bad:#a8281f;--bad-bg:#fbe2df;--info:#2c6aa8;--info-bg:#e0ecfb;--r:10px;color-scheme:light}
+[data-theme=dark]{--bg:#121212;--panel:#1c1c1c;--field:#242424;--ink:#f2f2f2;--mut:#a3a3a3;--line:#333;--acc:#f2f2f2;--acc2:#fff;--acc-ink:#161616;--soft:#2a2a2a;--soft2:#262626;--hover:#252525;--ok:#6fdca6;--ok-bg:#123a2a;--warn:#f2c56b;--warn-bg:#40300c;--bad:#ff9a90;--bad-bg:#4a1a16;--info:#8db8e8;--info-bg:#16304f;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font-family:'Poppins',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
@@ -32,7 +32,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn:disabled{opacity:.55;cursor:default}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .btn.sm{padding:5px 10px;font-size:13px}
-.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:var(--acc-ink)}
 .btn.danger{color:var(--bad)}
 .btn.big{width:100%;padding:16px;font-size:17px;font-weight:600;border-radius:12px}
 input,select,textarea{border:1px solid var(--line);background:var(--field);border-radius:8px;padding:9px 11px;width:100%}
@@ -62,14 +62,18 @@ label.chk{display:flex;gap:8px;align-items:center;font-weight:500;color:var(--in
 
 /* shell */
 #app{min-height:100%;display:flex;flex-direction:column}
+header:before{content:"";width:4px;height:26px;border-radius:2px;background:#e9dcc8;flex:none}
+[data-theme=dark] header{background:#0b0b0b}
 header{background:#282828;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header .t{font-weight:600;font-size:16px}
 header .who{font-size:12px;color:#c9c9c9;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header .btn{background:transparent;color:#fff;border-color:#555}
+#themeBtn:before{content:"Theme: "}
+@media (max-width:480px){#themeBtn:before{content:""}header{gap:7px;padding:10px 12px}header .btn.sm{padding:5px 8px;font-size:12px}header .t{font-size:15px;line-height:1.2}}
 nav{display:flex;gap:4px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
 nav button{border:0;background:none;padding:12px 12px;cursor:pointer;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
 nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
-nav .badge{background:var(--bad);color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:1px 6px;margin-left:4px}
+nav .badge{background:var(--bad);color:var(--acc-ink);border-radius:99px;font-size:11px;font-weight:700;padding:1px 6px;margin-left:4px}
 main{flex:1;width:100%;max-width:1080px;margin:0 auto;padding:16px}
 @media (max-width:700px){
   nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--line);border-bottom:0;z-index:6;padding:0 2px env(safe-area-inset-bottom);justify-content:space-around}
@@ -149,6 +153,7 @@ td.r,th.r{text-align:right}
   <header>
     <div class="grow"><div class="t">Mulmul Attendance</div><div class="who" id="who"></div></div>
     <button class="btn sm" id="refresh" type="button">Refresh</button>
+    <button class="btn sm" id="themeBtn" type="button" title="Theme: Auto follows this device">Theme</button>
     <button class="btn sm" id="signOut" type="button">Sign out</button>
   </header>
   <nav id="nav"></nav>
@@ -157,6 +162,6 @@ td.r,th.r{text-align:right}
 <div id="modal" hidden><div class="box" id="modalBox"></div></div>
 <div id="toast" hidden role="status"></div>
 <script src="vendor/xlsx.mini.min.js?v=0.18.5"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

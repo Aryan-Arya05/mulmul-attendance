@@ -614,6 +614,9 @@ $('#gateForgot').onclick = async () => {
 };
 const signOut = async () => { await sb.auth.signOut(); location.reload(); };
 $('#gateOut').onclick = signOut; $('#signOut').onclick = signOut;
+// Theme button: Auto follows the device; Light and Dark are remembered on this device. boot.js applies the choice.
+$('#themeBtn').textContent = { auto: 'Auto', light: 'Light', dark: 'Dark' }[themeChoice];
+$('#themeBtn').onclick = () => { const n = { auto: 'light', light: 'dark', dark: 'auto' }[themeChoice]; try { n === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', n); } catch (e) {} location.reload(); };
 $('#refresh').onclick = async () => { try { await loadBase(); go(S.tab); toast('Up to date'); } catch (e) { toast(e.message); } };
 sb.auth.onAuthStateChange((evn, session) => { if (evn === 'PASSWORD_RECOVERY') needPassword = true; if (session) setTimeout(enter, 0); else if (!started) showGate(); });
 sb.auth.getSession().then(({ data }) => {
