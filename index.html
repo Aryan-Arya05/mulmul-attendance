@@ -68,8 +68,10 @@ header{background:#282828;color:#fff;padding:12px 16px;display:flex;align-items:
 header .t{font-weight:600;font-size:16px}
 header .who{font-size:12px;color:#c9c9c9;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header .btn{background:transparent;color:#fff;border-color:#555}
+/* Link back to Mulmul Home, the page with a tile for every app. */
+header a.btn{display:inline-flex;align-items:center;text-decoration:none;padding:6px 8px;flex:none}
 #themeBtn:before{content:"Theme: "}
-@media (max-width:480px){#themeBtn:before{content:""}header{gap:7px;padding:10px 12px}header .btn.sm{padding:5px 8px;font-size:12px}header .t{font-size:15px;line-height:1.2}}
+@media (max-width:480px){#themeBtn:before{content:""}header:before{display:none}header a.btn{padding:5px 6px}header{gap:6px;padding:10px 12px}header .btn.sm{padding:5px 8px;font-size:12px}header .t{font-size:15px;line-height:1.2}}
 nav{display:flex;gap:4px;background:var(--panel);border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
 nav button{border:0;background:none;padding:12px 12px;cursor:pointer;color:var(--mut);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
 nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
@@ -151,6 +153,7 @@ td.r,th.r{text-align:right}
 
 <div id="app" hidden>
   <header>
+    <a class="btn sm" id="homeLink" href="https://home.mulmul.co/" title="Mulmul Home: all apps" aria-label="Mulmul Home"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></a>
     <div class="grow"><div class="t">Mulmul Attendance</div><div class="who" id="who"></div></div>
     <button class="btn sm" id="refresh" type="button">Refresh</button>
     <button class="btn sm" id="themeBtn" type="button" title="Theme: Auto follows this device">Theme</button>
