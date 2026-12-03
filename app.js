@@ -585,6 +585,8 @@ async function enter() {
   catch (e) { started = false; return showGate(/sign in first/i.test(e.message) ? '' : 'Could not load. Check your internet and try again.', /sign in first/i.test(e.message)); }
   if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
   $('#gate').hidden = true; $('#app').hidden = false;
+  // Usage tracking: record one open per browser session, so founders and admins can see which apps are used.
+  try { if (sessionStorage.getItem('mm_open') !== S.me.uid) { sessionStorage.setItem('mm_open', S.me.uid); sb.rpc('log_app_open', { p_app: 'attendance' }).then(() => {}, () => {}); } } catch (e) {}
   go(emp() && emp().active ? 'today' : canTeam() ? 'team' : 'today');
 }
 $('#gateForm').onsubmit = async ev => {
