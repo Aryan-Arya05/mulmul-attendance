@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="attendance">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://zcnthnhdwdtxalijrcik.supabase.co; media-src 'self' blob: mediastream:; connect-src 'self' https://zcnthnhdwdtxalijrcik.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://home.mulmul.co; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://zcnthnhdwdtxalijrcik.supabase.co; media-src 'self' blob: mediastream:; connect-src 'self' https://zcnthnhdwdtxalijrcik.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mulmul Attendance</title>
@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Attendance">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="boot.js?v=2"></script>
 <script src="vendor/supabase.js?v=2.119.0"></script>
 <style>
@@ -127,6 +127,8 @@ td.r,th.r{text-align:right}
 .selfie{width:84px;height:112px;object-fit:cover;border-radius:8px;background:var(--soft2);flex:none}
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#282828;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:30;max-width:90vw;text-align:center}
 </style>
+<!-- The shared Mulmul look: colours, typeface, frosted panels. Kept in one file so it is changed once for every app. -->
+<link rel="stylesheet" href="https://home.mulmul.co/theme.css">
 </head>
 <body>
 <div id="gate" hidden>
